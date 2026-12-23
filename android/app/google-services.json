@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "399680190332",
+    "project_id": "mototrack-d4019",
+    "storage_bucket": "mototrack-d4019.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:399680190332:android:29a4da4454f6e8ade196f9",
+        "android_client_info": {
+          "package_name": "com.fatur.mototrack"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "399680190332-9ajdb6oqck3j6jof5q98jbraul0rnl1o.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB_-04h300YGCyQ78QdOytn8Es1279l6qg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "399680190332-9ajdb6oqck3j6jof5q98jbraul0rnl1o.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
