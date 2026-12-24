@@ -1,30 +1,65 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:mototrack/main.dart';
+import 'package:mototrack/core/theme/app_theme.dart';
+import 'package:mototrack/features/auth/auth_screen.dart';
+import 'package:mototrack/main_navigation.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('AuthScreen bisa render dan berpindah ke mode Register', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    bool loggedIn = false;
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: AuthScreen(onAuthSuccess: () => loggedIn = true),
+      ),
+    );
+
+    expect(find.text('MotoTrack'), findsOneWidget);
+    expect(find.text('Masuk'), findsOneWidget);
+
+    await tester.ensureVisible(find.textContaining('Daftar sekarang'));
+    await tester.tap(find.textContaining('Daftar sekarang'));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Buat Akun'), findsOneWidget);
+    expect(find.text('Nama Lengkap'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Daftar dengan Google'));
+    await tester.tap(find.text('Daftar dengan Google'));
     await tester.pump();
+    expect(loggedIn, isTrue);
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('MainNavigation menampilkan 4 tab dan bisa berpindah tab', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: const MainNavigation(),
+      ),
+    );
+
+    expect(find.text('Track'), findsOneWidget);
+    expect(find.text('Peta'), findsOneWidget);
+    expect(find.text('Garasi'), findsOneWidget);
+    expect(find.text('Riwayat'), findsOneWidget);
+
+    await tester.tap(find.text('Garasi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Garasi Motor'), findsOneWidget);
+
+    await tester.tap(find.text('Riwayat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Perjalanan'), findsOneWidget);
   });
 }

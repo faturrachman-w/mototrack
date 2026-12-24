@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'core/theme/app_theme.dart';
+import 'features/auth/auth_screen.dart';
 import 'firebase_options.dart';
+import 'main_navigation.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,13 +22,19 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'MotoTrack',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-        useMaterial3: true,
-      ),
-      home: const Scaffold(
-        body: Center(
-          child: Text('MotoTrack siap!'),
+      theme: AppTheme.darkTheme,
+      home: Builder(
+        builder: (context) => AuthScreen(
+          onAuthSuccess: () {
+            Navigator.of(context).pushReplacement(
+              PageRouteBuilder(
+                transitionDuration: const Duration(milliseconds: 300),
+                pageBuilder: (_, _, _) => const MainNavigation(),
+                transitionsBuilder: (_, anim, _, child) =>
+                    FadeTransition(opacity: anim, child: child),
+              ),
+            );
+          },
         ),
       ),
     );
