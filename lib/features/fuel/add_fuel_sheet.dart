@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/database/database_helper.dart';
 
 class AddFuelSheet extends StatefulWidget {
   const AddFuelSheet({super.key});
@@ -299,11 +300,31 @@ class _AddFuelSheetState extends State<AddFuelSheet> {
             SizedBox(
               height: 52,
               child: FilledButton(
-                onPressed: () {
-                  Navigator.pop(context);
+                onPressed: () async {
+                  final vehicle =
+                      await DatabaseHelper.instance.getActiveVehicle();
+                  if (vehicle == null) return;
+
+                  final cleanPrice =
+                      int.tryParse(_priceCtrl.text.replaceAll('.', '')) ?? 0;
+                  final liters = double.tryParse(_literCtrl.text) ?? 0;
+                  final odo =
+                      double.tryParse(_odoCtrl.text.replaceAll('.', '')) ?? 0;
+
+                  await DatabaseHelper.instance.insertFuelLog(
+                    vehicleId: vehicle['id'] as int,
+                    fuelType: _fuels[_selectedFuel],
+                    totalPrice: cleanPrice,
+                    liters: liters,
+                    odometerKm: odo,
+                    isFullTank: _isFullTank,
+                  );
+
+                  if (!context.mounted) return;
+                  Navigator.pop(context, true);
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Catatan bensin tersimpan!'),
+                      content: Text('Catatan bensin tersimpan ke SQLite!'),
                       behavior: SnackBarBehavior.floating,
                     ),
                   );

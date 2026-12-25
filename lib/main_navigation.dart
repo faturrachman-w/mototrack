@@ -15,17 +15,15 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _index = 0;
 
-  final List<Widget> _pages = const [
-    TrackScreen(),
-    MapScreen(),
-    GarageScreen(),
-    HistoryScreen(),
-  ];
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _index, children: _pages),
+     body: [
+  const TrackScreen(),
+  const MapScreen(),
+  const GarageScreen(),
+  const HistoryScreen(),
+][_index],
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: AppTheme.surface,

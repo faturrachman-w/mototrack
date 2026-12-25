@@ -3,8 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mototrack/core/theme/app_theme.dart';
 import 'package:mototrack/features/auth/auth_screen.dart';
 import 'package:mototrack/main_navigation.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
   testWidgets('AuthScreen bisa render dan berpindah ke mode Register', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -54,12 +59,25 @@ void main() {
     expect(find.text('Garasi'), findsOneWidget);
     expect(find.text('Riwayat'), findsOneWidget);
 
-    await tester.tap(find.text('Garasi'));
-    await tester.pumpAndSettle();
+   await tester.tap(find.text('Garasi'));
+    // Tunggu sampai GarageScreen selesai load SQLite (maks 5 detik)
+    for (int i = 0; i < 20; i++) {
+      await tester.runAsync(() async {
+        await Future.delayed(const Duration(milliseconds: 250));
+      });
+      await tester.pump();
+      if (find.text('Garasi Motor').evaluate().isNotEmpty) break;
+    }
     expect(find.text('Garasi Motor'), findsOneWidget);
 
     await tester.tap(find.text('Riwayat'));
-    await tester.pumpAndSettle();
-    expect(find.text('Perjalanan'), findsOneWidget);
-  });
+    for (int i = 0; i < 20; i++) {
+      await tester.runAsync(() async {
+        await Future.delayed(const Duration(milliseconds: 250));
+      });
+      await tester.pump();
+      if (find.text('Daftar Perjalanan').evaluate().isNotEmpty) break;
+    }
+    expect(find.text('Daftar Perjalanan'), findsOneWidget);
+});
 }

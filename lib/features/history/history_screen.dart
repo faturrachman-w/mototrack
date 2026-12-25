@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/database/database_helper.dart';
 import '../../core/theme/app_theme.dart';
 import '../fuel/add_fuel_sheet.dart';
 
@@ -11,14 +12,53 @@ class HistoryScreen extends StatefulWidget {
 
 class _HistoryScreenState extends State<HistoryScreen> {
   int _tab = 0; // 0: Perjalanan, 1: Bensin
+  List _fuelLogs = [];
+  List _trips = [];
+  int _totalFuelCost = 0;
 
-  void _openAddFuel() {
-    showModalBottomSheet(
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    final vehicle = await DatabaseHelper.instance.getActiveVehicle();
+    if (vehicle == null) return;
+    final vehicleId = vehicle['id'] as int;
+
+    final logs = await DatabaseHelper.instance.getFuelLogs(vehicleId);
+    final trips = await DatabaseHelper.instance.getTrips(vehicleId);
+
+    int totalCost = 0;
+    for (final log in logs) {
+      totalCost += (log['total_price'] as num).toInt();
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _fuelLogs = logs;
+      _trips = trips;
+      _totalFuelCost = totalCost;
+    });
+  }
+
+  Future<void> _openAddFuel() async {
+    final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const AddFuelSheet(),
     );
+    if (saved == true) {
+      _loadData();
+    }
+  }
+
+  String _formatRupiah(int amount) {
+    final str = amount.toString();
+    final reg = RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))');
+    return 'Rp ${str.replaceAllMapped(reg, (m) => '${m[1]}.')}';
   }
 
   @override
@@ -33,124 +73,154 @@ class _HistoryScreenState extends State<HistoryScreen> {
         child: const Icon(Icons.add, size: 28),
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Riwayat',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
+        child: RefreshIndicator(
+          onRefresh: _loadData,
+          color: AppTheme.primary,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Riwayat',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 14),
-
-              // Segmented Pill Toggle: Perjalanan | Bensin
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: AppTheme.surface,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppTheme.border),
-                ),
-                child: Row(
-                  children: [
-                    _SegmentButton(
-                      label: 'Perjalanan',
-                      selected: _tab == 0,
-                      onTap: () => setState(() => _tab = 0),
-                    ),
-                    _SegmentButton(
-                      label: 'Bensin',
-                      selected: _tab == 1,
-                      onTap: () => setState(() => _tab = 1),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // Banner Ringkasan Bulanan
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      AppTheme.primary.withValues(alpha: 0.16),
-                      AppTheme.surface,
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surface,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppTheme.border),
+                  ),
+                  child: Row(
+                    children: [
+                      _SegmentButton(
+                        label: 'Perjalanan',
+                        selected: _tab == 0,
+                        onTap: () => setState(() => _tab = 0),
+                      ),
+                      _SegmentButton(
+                        label: 'Bensin',
+                        selected: _tab == 1,
+                        onTap: () => setState(() => _tab = 1),
+                      ),
                     ],
                   ),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: AppTheme.primary.withValues(alpha: 0.35),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        AppTheme.primary.withValues(alpha: 0.16),
+                        AppTheme.surface,
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: AppTheme.primary.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      _SummaryCol(
+                        label: 'Perjalanan',
+                        value: '${_trips.length} trip',
+                      ),
+                      _SummaryCol(
+                        label: 'Biaya Bensin',
+                        value: _totalFuelCost == 0
+                            ? 'Rp 0'
+                            : _formatRupiah(_totalFuelCost),
+                      ),
+                      const _SummaryCol(
+                        label: 'Rata-rata',
+                        value: '41.5 km/L',
+                        valueColor: AppTheme.primary,
+                      ),
+                    ],
                   ),
                 ),
-                child: const Row(
-                  children: [
-                    _SummaryCol(label: 'Total Jarak', value: '482 km'),
-                    _SummaryCol(label: 'Biaya Bensin', value: 'Rp 165rb'),
-                    _SummaryCol(
-                      label: 'Rata-rata',
-                      value: '41.5 km/L',
-                      valueColor: AppTheme.primary,
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              if (_tab == 0) ...[
-                const _DateHeading('Hari Ini'),
-                const _TripItemCard(
-                  route: 'Kantor → Rumah',
-                  time: '17:10 - 17:38',
-                  bike: 'Vario 160',
-                  distance: '14.2 km',
-                  duration: '28 mnt',
-                ),
-                const SizedBox(height: 10),
-                const _TripItemCard(
-                  route: 'Rumah → Kantor',
-                  time: '07:15 - 07:39',
-                  bike: 'Vario 160',
-                  distance: '13.8 km',
-                  duration: '24 mnt',
-                ),
-                const SizedBox(height: 18),
-                const _DateHeading('Kemarin'),
-                const _TripItemCard(
-                  route: 'Kota → Pantai Boom',
-                  time: '16:05 - 16:42',
-                  bike: 'Vario 160',
-                  distance: '22.4 km',
-                  duration: '37 mnt',
-                ),
-              ] else ...[
-                const _DateHeading('Riwayat Isi Bensin'),
-                const _FuelItemCard(
-                  fuelType: 'Pertamax • Full Tank',
-                  date: '22 Des 2026 • 12.450 km',
-                  price: 'Rp 50.000',
-                  liters: '3.88 L',
-                ),
-                const SizedBox(height: 10),
-                const _FuelItemCard(
-                  fuelType: 'Pertamax • Full Tank',
-                  date: '15 Des 2026 • 12.290 km',
-                  price: 'Rp 50.000',
-                  liters: '3.88 L',
-                ),
+                const SizedBox(height: 20),
+                if (_tab == 0) ...[
+                  const _DateHeading('Daftar Perjalanan'),
+                  if (_trips.isEmpty)
+                    const _EmptyState(
+                      text: 'Belum ada perjalanan tercatat.\nMulai di tab Track!',
+                    )
+                  else
+                    ..._trips.map((t) {
+                      final dist = (t['distance_km'] as num).toDouble();
+                      final durMin = ((t['duration_sec'] as num).toInt() / 60).round();
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _TripItemCard(
+                          route: (t['title'] ?? 'Perjalanan') as String,
+                          time: (t['started_at'] as String).substring(0, 10),
+                          bike: 'Vario 160',
+                          distance: '${dist.toStringAsFixed(1)} km',
+                          duration: '$durMin mnt',
+                        ),
+                      );
+                    }),
+                ] else ...[
+                  const _DateHeading('Riwayat Isi Bensin'),
+                  if (_fuelLogs.isEmpty)
+                    const _EmptyState(
+                      text: 'Belum ada catatan isi bensin.\nKlik tombol + di bawah.',
+                    )
+                  else
+                    ..._fuelLogs.map((log) {
+                      final full = log['is_full_tank'] == 1 ? 'Full Tank' : 'Parsial';
+                      final odo = (log['odometer_km'] as num).toStringAsFixed(0);
+                      final date = (log['created_at'] as String).substring(0, 10);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _FuelItemCard(
+                          fuelType: '${log['fuel_type']} • $full',
+                          date: '$date • $odo km',
+                          price: _formatRupiah((log['total_price'] as num).toInt()),
+                          liters: '${log['liters']} L',
+                        ),
+                      );
+                    }),
+                ],
               ],
-            ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  final String text;
+  const _EmptyState({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppTheme.border),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: AppTheme.textMuted, fontSize: 13.5),
       ),
     );
   }
@@ -218,8 +288,10 @@ class _SummaryCol extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 16.5,
+              fontSize: 15,
               fontWeight: FontWeight.w800,
               color: valueColor ?? Colors.white,
             ),

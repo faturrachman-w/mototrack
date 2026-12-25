@@ -1,299 +1,345 @@
 import 'package:flutter/material.dart';
+import '../../core/database/database_helper.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/moto_calculator.dart';
 import '../fuel/add_fuel_sheet.dart';
 
-class GarageScreen extends StatelessWidget {
+class GarageScreen extends StatefulWidget {
   const GarageScreen({super.key});
 
-  void _openAddFuel(BuildContext context) {
-    showModalBottomSheet(
+  @override
+  State<GarageScreen> createState() => _GarageScreenState();
+}
+
+class _GarageScreenState extends State<GarageScreen> {
+  Map? _vehicle;
+  List _reminders = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    final vehicle = await DatabaseHelper.instance.getActiveVehicle();
+    List reminders = [];
+    if (vehicle != null) {
+      reminders = await DatabaseHelper.instance.getServiceReminders(
+        vehicle['id'] as int,
+      );
+    }
+    if (!mounted) return;
+    setState(() {
+      _vehicle = vehicle;
+      _reminders = reminders;
+      _loading = false;
+    });
+  }
+
+  Future<void> _openAddFuel() async {
+    final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const AddFuelSheet(),
     );
+    if (saved == true) {
+      _loadData();
+    }
+  }
+
+  String _formatNumber(double value) {
+    final str = value.toStringAsFixed(0);
+    final reg = RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))');
+    return str.replaceAllMapped(reg, (m) => '${m[1]}.');
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppTheme.primary),
+      );
+    }
+
+    final name = (_vehicle?['name'] ?? 'Honda Vario 160') as String;
+    final plate = (_vehicle?['plate_number'] ?? '-') as String;
+    final tank = (_vehicle?['tank_capacity'] as num?)?.toDouble() ?? 5.5;
+    final odometer = (_vehicle?['odometer_km'] as num?)?.toDouble() ?? 0.0;
+
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Header
-            Row(
+      child: RefreshIndicator(
+        onRefresh: _loadData,
+        color: AppTheme.primary,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                const Expanded(
-                  child: Text(
-                    'Garasi Motor',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  const Expanded(
+                    child: Text(
+                      'Garasi Motor',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  FilledButton.icon(
+                    onPressed: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Tambah motor lain siap di MT-08'),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.primary,
+                      foregroundColor: AppTheme.bg,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text(
+                      'Tambah',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      AppTheme.primary.withValues(alpha: 0.14),
+                      AppTheme.surface,
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(
+                    color: AppTheme.primary.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: AppTheme.primary.withValues(alpha: 0.18),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.two_wheeler,
+                            color: AppTheme.primary,
+                            size: 26,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name,
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '$plate • Tangki $tank L',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppTheme.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 14),
+                      child: Divider(color: AppTheme.border, height: 1),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Odometer',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppTheme.textMuted,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${_formatNumber(odometer)} km',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Efisiensi',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppTheme.textMuted,
+                                ),
+                              ),
+                              SizedBox(height: 4),
+                              Text(
+                                '41.2 km/L',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.success.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: AppTheme.success.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(Icons.circle, size: 8, color: AppTheme.success),
+                              SizedBox(width: 6),
+                              Text(
+                                'Aktif',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.success,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Pengingat Servis',
                     style: TextStyle(
-                      fontSize: 24,
+                      fontSize: 16.5,
                       fontWeight: FontWeight.w800,
                       color: Colors.white,
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                FilledButton.icon(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Fitur Tambah Motor siap di tahap DB'),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
-                  },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
-                    foregroundColor: AppTheme.bg,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
+                  Text(
+                    '${_reminders.length} item',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppTheme.textMuted,
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text(
-                    'Tambah',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 18),
-
-            // Active Bike Hero Card
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    AppTheme.primary.withValues(alpha: 0.14),
-                    AppTheme.surface,
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: AppTheme.primary.withValues(alpha: 0.35),
-                ),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: AppTheme.primary.withValues(alpha: 0.18),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.two_wheeler,
-                          color: AppTheme.primary,
-                          size: 26,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Honda Vario 160',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                            SizedBox(height: 3),
-                            Text(
-                              'P 4821 XZ • Tangki 5.5 L',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: AppTheme.textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 14),
-                    child: Divider(color: AppTheme.border, height: 1),
-                  ),
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Odometer',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: AppTheme.textMuted,
-                              ),
-                            ),
-                            SizedBox(height: 4),
-                            Text(
-                              '12.450 km',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Efisiensi',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: AppTheme.textMuted,
-                              ),
-                            ),
-                            SizedBox(height: 4),
-                            Text(
-                              '41.2 km/L',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.success.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: AppTheme.success.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: const Row(
-                          children: [
-                            Icon(
-                              Icons.circle,
-                              size: 8,
-                              color: AppTheme.success,
-                            ),
-                            SizedBox(width: 6),
-                            Text(
-                              'Aktif',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: AppTheme.success,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
                   ),
                 ],
               ),
-            ),
+              const SizedBox(height: 12),
+              ..._reminders.map((item) {
+                final title = item['title'] as String;
+                final lastKm = (item['last_service_km'] as num).toDouble();
+                final interval = (item['interval_km'] as num).toDouble();
+                final used = (odometer - lastKm).clamp(0, interval).toDouble();
+                final progress = MotoCalculator.serviceProgress(
+                  currentOdometer: odometer,
+                  lastServiceKm: lastKm,
+                  intervalKm: interval,
+                );
+                final isWarning = progress >= 0.85;
 
-            const SizedBox(height: 22),
-
-            // Section Header Pengingat Servis
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Pengingat Servis',
-                  style: TextStyle(
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _ServiceCard(
+                    icon: title.toLowerCase().contains('oli')
+                        ? Icons.oil_barrel_outlined
+                        : Icons.build_outlined,
+                    title: title,
+                    subtitle:
+                        '${_formatNumber(used)} / ${_formatNumber(interval)} km',
+                    progress: progress,
+                    isWarning: isWarning,
+                    badgeText: isWarning
+                        ? 'Segera Servis'
+                        : '${(progress * 100).toStringAsFixed(0)}%',
                   ),
-                ),
-                Text(
-                  '3 item',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: AppTheme.textMuted,
+                );
+              }),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 50,
+                child: OutlinedButton.icon(
+                  onPressed: _openAddFuel,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.primary,
+                    backgroundColor: AppTheme.surface,
+                    side: const BorderSide(color: AppTheme.border),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            const _ServiceCard(
-              icon: Icons.oil_barrel_outlined,
-              title: 'Ganti Oli Mesin',
-              subtitle: '1.850 / 2.000 km',
-              progress: 0.925,
-              isWarning: true,
-              badgeText: 'Segera Servis',
-            ),
-            const SizedBox(height: 12),
-            const _ServiceCard(
-              icon: Icons.settings_outlined,
-              title: 'Ganti Oli Gardan',
-              subtitle: '3.200 / 8.000 km',
-              progress: 0.40,
-              isWarning: false,
-              badgeText: '40%',
-            ),
-            const SizedBox(height: 12),
-            const _ServiceCard(
-              icon: Icons.build_outlined,
-              title: 'Servis CVT & Belt',
-              subtitle: '4.500 / 10.000 km',
-              progress: 0.45,
-              isWarning: false,
-              badgeText: '45%',
-            ),
-
-            const SizedBox(height: 20),
-
-            // Tombol Catat Isi Bensin Baru
-            SizedBox(
-              height: 50,
-              child: OutlinedButton.icon(
-                onPressed: () => _openAddFuel(context),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppTheme.primary,
-                  backgroundColor: AppTheme.surface,
-                  side: const BorderSide(color: AppTheme.border),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+                  icon: const Icon(Icons.local_gas_station_outlined, size: 20),
+                  label: const Text(
+                    'Catat Isi Bensin Baru',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                   ),
-                ),
-                icon: const Icon(Icons.local_gas_station_outlined, size: 20),
-                label: const Text(
-                  'Catat Isi Bensin Baru',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
